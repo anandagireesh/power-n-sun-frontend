@@ -1,103 +1,192 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { AddToCartButton } from "./products/AddToCartButton";
+
+type Product = {
+  id: string;
+  name: string;
+  description: string;
+  price: string;
+  image: string;
+  category?: { name: string };
+  brand?: { name: string };
+};
+
+export default function HomePage() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [filtered, setFiltered] = useState<Product[]>([]);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
+
+  // Fetch products from Laravel API
+  useEffect(() => {
+    async function load() {
+      const res = await fetch("http://localhost:8000/api/products");
+      const data = await res.json();
+      setProducts(data.data);
+      setFiltered(data.data);
+    }
+    load();
+  }, []);
+
+  // Filtering logic
+  useEffect(() => {
+    let result = products;
+
+    if (selectedCategories.length > 0) {
+      result = result.filter((p) =>
+        selectedCategories.includes(p.category?.name || "")
+      );
+    }
+
+    if (selectedBrands.length > 0) {
+      result = result.filter((p) =>
+        selectedBrands.includes(p.brand?.name || "")
+      );
+    }
+
+    setFiltered(result);
+  }, [selectedCategories, selectedBrands, products]);
+
+  // Unique categories & brands
+  const categories = [...new Set(products.map((p) => p.category?.name))];
+  const brands = [...new Set(products.map((p) => p.brand?.name))];
+
+  // toggle helpers
+  const toggleCategory = (cat: string) => {
+    setSelectedCategories((prev) =>
+      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
+    );
+  };
+  const toggleBrand = (brand: string) => {
+    setSelectedBrands((prev) =>
+      prev.includes(brand) ? prev.filter((b) => b !== brand) : [...prev, brand]
+    );
+  };
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <div style={{ display: "flex", padding: "20px", gap: "20px" }}>
+      {/* Sidebar */}
+      <aside
+        style={{
+          width: "220px",
+          borderRight: "1px solid #eee",
+          paddingRight: "20px",
+        }}
+      >
+        <h3 style={{ marginBottom: "10px" }}>Categories</h3>
+        <ul style={{ listStyle: "none", padding: 0, lineHeight: "1.8" }}>
+          {categories.map(
+            (cat) =>
+              cat && (
+                <li key={cat}>
+                  <label style={{ cursor: "pointer" }}>
+                    <input
+                      type="checkbox"
+                      checked={selectedCategories.includes(cat)}
+                      onChange={() => toggleCategory(cat)}
+                      style={{ marginRight: "6px" }}
+                    />
+                    {cat}
+                  </label>
+                </li>
+              )
+          )}
+        </ul>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+        <h3 style={{ margin: "20px 0 10px" }}>Brands</h3>
+        <ul style={{ listStyle: "none", padding: 0, lineHeight: "1.8" }}>
+          {brands.map(
+            (brand) =>
+              brand && (
+                <li key={brand}>
+                  <label style={{ cursor: "pointer" }}>
+                    <input
+                      type="checkbox"
+                      checked={selectedBrands.includes(brand)}
+                      onChange={() => toggleBrand(brand)}
+                      style={{ marginRight: "6px" }}
+                    />
+                    {brand}
+                  </label>
+                </li>
+              )
+          )}
+        </ul>
+      </aside>
+
+      {/* Product Grid */}
+      <main style={{ flex: 1 }}>
+        <h2 style={{ marginBottom: "20px" }}>Solar Products</h2>
+
+        {filtered.length === 0 && <p>No products found.</p>}
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))",
+            gap: "20px",
+          }}
+        >
+          {filtered.map((p) => (
+            <div
+              key={p.id}
+              style={{
+                border: "1px solid #ddd",
+                borderRadius: "8px",
+                overflow: "hidden",
+                background: "white",
+                boxShadow: "0 2px 4px rgba(0,0,0,0.05)",
+                display: "flex",
+                flexDirection: "column",
+              }}
+            >
+              <img
+                src={p.image}
+                alt={p.name}
+                style={{ width: "100%", height: "180px", objectFit: "cover" }}
+              />
+              <div style={{ padding: "12px", flex: "1" }}>
+                <h4
+                  style={{
+                    fontSize: "1rem",
+                    marginBottom: "6px",
+                    fontWeight: "bold",
+                  }}
+                >
+                  {p.name}
+                </h4>
+                <p style={{ color: "#777", fontSize: "0.9rem", minHeight: "40px" }}>
+                  {p.description.length > 50
+                    ? p.description.slice(0, 50) + "..."
+                    : p.description}
+                </p>
+                <h3 style={{ color: "#2c7", marginTop: "8px" }}>
+                  ${p.price}
+                </h3>
+              </div>
+              <div style={{ padding: "12px", borderTop: "1px solid #eee" }}>
+                <Link
+                  href={`/products/${p.id}`}
+                  style={{
+                    marginRight: "10px",
+                    padding: "6px 12px",
+                    background: "#eee",
+                    borderRadius: "4px",
+                    textDecoration: "none",
+                    fontSize: "0.85rem",
+                  }}
+                >
+                  View
+                </Link>
+                <AddToCartButton product={p} />
+              </div>
+            </div>
+          ))}
         </div>
       </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
     </div>
   );
 }
